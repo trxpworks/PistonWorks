@@ -134,8 +134,8 @@ void Scene::draw(const View& v, int framebufferHeight) {
             glDrawElementsInstanced(GL_TRIANGLES,b.count,GL_UNSIGNED_INT,nullptr,
                                     static_cast<GLsizei>(data.size()));
         };
-        // The sleeve is the sole translucent batch. Draw far faces first.
-        if (i == static_cast<size_t>(Shape::sleeve)) {
+        // Cutaway layers are submitted after the opaque mechanism.
+        if (i >= static_cast<size_t>(Shape::sleeve)) {
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
             glDepthMask(GL_FALSE);

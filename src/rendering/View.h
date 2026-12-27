@@ -4,9 +4,9 @@
 
 namespace pw {
 struct Camera {
-    float yaw = .68f;
-    float pitch = .30f;
-    float distance = 14.65f;
+    float yaw = .82f;
+    float pitch = .39f;
+    float distance = 18.2f;
     float panX = 0, panY = 0;
 
     void orbit(float dx, float dy) {
@@ -27,9 +27,11 @@ struct View {
     Camera camera;
     bool show3D = true;
     bool piston = true, rod = true, crank = true;
-    float sleeve = .15f;
+    bool valves = true, timing = true, plumbing = false, parts = false;
+    float sleeve = .13f;
     int detail = 1;
     float x = 0, y = 0, width = 0, height = 0;
-    float phase = 0;
+    double crankDegrees = 0;
+    int firingMask = 0;
 };
 }

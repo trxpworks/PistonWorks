@@ -29,10 +29,15 @@ int run(Mode mode, Config config) {
     View view;
     Simulation sim;
     PulseMonitor audio;
-    if (config.paused) sim.advance(0ns, Command::toggle);
-    if (!timed) {
-        for (int i = 0; i < 6; ++i) audio.consume(sim.advance(100ms));
+    if (!interactive) {
+        view.show3D=mode!=Mode::cylinders;
+        view.parts=mode==Mode::parts;
+        sim.advance(0ns,Command::ignition);
+        sim.advance(0ns,Command::starter);
+        for (int i=0;i<40;++i) audio.consume(sim.advance(100ms));
+        if (sim.snapshot().rpm<600) throw std::runtime_error("V6 did not start");
     }
+    if (config.paused) sim.advance(0ns, Command::toggle);
     Diagnostics diagnostics;
     diagnostics.visible = statsCapture;
     Performance perf;
@@ -78,7 +83,7 @@ int run(Mode mode, Config config) {
             if ((mode == Mode::smoke || (benchmark && warming && frame == 0)) &&
                 (!draws.instances || !hasGeometry(view,height)))
                 throw std::runtime_error("3D scene produced no depth samples");
-            if ((mode == Mode::capture && frame == 1) || saveStats) capture(width, height);
+            if ((!timed && mode!=Mode::smoke && frame==1) || saveStats) capture(width,height);
             if (timed) glFinish();
             if (glGetError() != GL_NO_ERROR) throw std::runtime_error("Workbench GL error");
             if (mode == Mode::smoke && frame == 1 && (width != 800 || height != 560))

@@ -6,7 +6,7 @@
 #include <vector>
 
 namespace pw {
-enum class Shape { disc, tube, bearing, rim, box, bolt, sleeve, count };
+enum class Shape { disc, tube, bearing, rim, box, bolt, spring, pin, cam, sleeve, block, cover, count };
 constexpr auto shapeCount = static_cast<std::size_t>(Shape::count);
 struct Vertex { glm::vec3 position, normal; };
 struct Mesh {

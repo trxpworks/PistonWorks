@@ -13,16 +13,20 @@ int main() try {
     for (const int fps : {15, 30, 60, 144}) {
         Simulation sim;
         PulseMonitor monitor;
-        std::vector<std::uint64_t> times;
+        sim.advance({},Command::ignition);
+        sim.advance({},Command::starter);
+        std::vector<double> times;
+        static std::vector<double> baseline;
         for (int frame = 0; frame < fps; ++frame) {
             const auto events = sim.advance(1'000'000'000ns * (frame+1) / fps -
                                             1'000'000'000ns * frame / fps);
             monitor.consume(events);
-            if (events.count) times.push_back(events.pulses[0].tick);
+            for (size_t i=0;i<events.count;++i) times.push_back(events.pulses[i].seconds);
         }
         CHECK(sim.snapshot().tick == 1000);
-        CHECK((times == std::vector<std::uint64_t>{250, 500, 750, 1000}));
-        CHECK(monitor.received == 4 && monitor.lastTick == 1000);
+        if (fps==15) baseline=times;
+        CHECK(times.size()>15 && baseline==times);
+        CHECK(monitor.received == times.size() && monitor.lastTick <= 1000);
         monitor.consume(sim.advance(0ns, Command::reset));
         CHECK(monitor.received == 0 && sim.snapshot().tick == 0);
     }
@@ -33,7 +37,7 @@ int main() try {
     s.advance(49ms, Command::toggle);
     s.advance(1s);
     CHECK(s.snapshot().tick == 249 && s.snapshot().paused);
-    CHECK(s.advance(0ns, Command::step).pulses[0].tick == 250);
+    CHECK(s.advance(0ns, Command::step).count == 0 && s.snapshot().tick==250);
     s.advance(0ns, Command::quarter);
     s.advance(1s, Command::toggle);
     for (int i = 0; i < 4; ++i) s.advance(1ms);

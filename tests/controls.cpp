@@ -47,9 +47,11 @@ int main() {
         click(550) == Command::quarter && click(650) == Command::half &&
         click(740) == Command::normal && click(72) == Command::toggle &&
         !sim.snapshot().paused;
-    click(600,155);
+    click(700,110);
+    ok = ok && view.parts;
+    click(600,150);
     ok = ok && !view.piston;
-    click(730,362);
+    click(730,382);
     ok = ok && view.detail == 2;
     io.AddMousePosEvent(200,300);
     frame();
@@ -71,6 +73,19 @@ int main() {
     ok = ok && !view.show3D;
     click(280,30);
     ok = ok && view.show3D && !view.piston;
+    click(580,110);
+    ok = ok && !view.parts && key(ImGuiKey_I)==Command::ignition && sim.snapshot().ignition;
+    click(690,275);
+    ok = ok && sim.snapshot().starter;
+    for (int i=0;i<15;++i) sim.advance(std::chrono::milliseconds(100));
+    ok = ok && sim.snapshot().rpm>650;
+    click(675,336);
+    click(690,392);
+    ok = ok && sim.snapshot().throttle>0 && sim.snapshot().load>0;
+    key(ImGuiKey_R);
+    key(ImGuiKey_Space);
+    click(561,529);
+    ok = ok && sim.snapshot().angle>100 && !sim.snapshot().ignition;
     key(ImGuiKey_F3);
     key(ImGuiKey_F4);
     ok = ok && diagnostics.visible && diagnostics.limit;
