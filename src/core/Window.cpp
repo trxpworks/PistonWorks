@@ -13,7 +13,8 @@ Window::Window(Config config, bool visible) {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-    window = glfwCreateWindow(config.width, config.height, "PistonWorks  /  Timing workbench", nullptr, nullptr);
+    glfwWindowHint(GLFW_SAMPLES, 2);
+    window = glfwCreateWindow(config.width, config.height, "PistonWorks  /  Engineering workbench", nullptr, nullptr);
     if (window) glfwMakeContextCurrent(window);
     if (!window || glfwGetCurrentContext() != window ||
         glfwGetWindowAttrib(window, GLFW_OPENGL_PROFILE) != GLFW_OPENGL_CORE_PROFILE) {

@@ -53,10 +53,25 @@ endfunction()
 
 add_library(runtime STATIC src/physics/Simulation.cpp src/core/Config.cpp)
 piston_target(runtime)
+set(glm_archive "${PROJECT_SOURCE_DIR}/out/glm-1.0.1.zip")
+if(NOT EXISTS "${glm_archive}")
+  set(glm_archive "https://codeload.github.com/g-truc/glm/zip/refs/tags/1.0.1")
+endif()
+FetchContent_Declare(glm
+  URL "${glm_archive}"
+  URL_HASH SHA256=09c5716296787e1f7fcb87b1cbdbf26814ec1288ed6259ccd30d5d9795809fa5
+  SOURCE_SUBDIR glm_headers_only
+  TLS_VERIFY ON)
+FetchContent_MakeAvailable(glm)
+add_library(geometry STATIC src/rendering/Geometry.cpp src/rendering/Assembly.cpp)
+piston_target(geometry)
+target_include_directories(geometry SYSTEM PUBLIC ${glm_SOURCE_DIR})
+add_library(gl_loader STATIC src/rendering/glad.c)
+target_include_directories(gl_loader SYSTEM PUBLIC ${glfw_SOURCE_DIR}/deps)
 add_executable(PistonWorks src/main.cpp src/core/Application.cpp src/core/Window.cpp
-  src/rendering/Renderer.cpp src/ui/Workbench.cpp)
+  src/rendering/Renderer.cpp src/rendering/Scene.cpp src/ui/Workbench.cpp)
 piston_target(PistonWorks)
-target_link_libraries(PistonWorks PRIVATE runtime workbench_ui)
+target_link_libraries(PistonWorks PRIVATE runtime workbench_ui geometry gl_loader)
 
 enable_testing()
 add_test(NAME startup COMMAND PistonWorks --version)
@@ -73,3 +88,7 @@ add_executable(control_tests tests/controls.cpp src/ui/Workbench.cpp)
 piston_target(control_tests)
 target_link_libraries(control_tests PRIVATE runtime workbench_ui)
 add_test(NAME controls COMMAND control_tests)
+add_executable(geometry_tests tests/geometry.cpp)
+piston_target(geometry_tests)
+target_link_libraries(geometry_tests PRIVATE geometry)
+add_test(NAME geometry COMMAND geometry_tests)

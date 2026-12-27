@@ -7,7 +7,7 @@ static_assert(__cplusplus >= 202002L);
 
 int main(int argc, char** argv) try {
     using namespace pw;
-    std::cout << "PistonWorks 0.1.0-dev (Phase 2)\n";
+    std::cout << "PistonWorks 0.1.0-dev (Phase 3)\n";
     const std::string_view option = argc > 1 ? argv[1] : "";
     if (argc == 1) return run(Mode::interactive, {});
     if (argc == 2) {

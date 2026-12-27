@@ -12,9 +12,10 @@ int main() {
     auto* font = io.Fonts->AddFontDefault();
     io.Fonts->Build();
     Simulation sim;
+    View view;
     auto frame = [&]() {
         ImGui::NewFrame();
-        auto cmd = workbench(sim.snapshot(), 0, {font, font, font, font});
+        auto cmd = workbench(sim.snapshot(), 0, {font, font, font, font}, view);
         ImGui::Render();
         sim.advance({}, cmd);
         return cmd;
@@ -26,8 +27,8 @@ int main() {
         frame();
         return cmd;
     };
-    auto click = [&](float x) {
-        io.AddMousePosEvent(x, 480);
+    auto click = [&](float x, float y = 480) {
+        io.AddMousePosEvent(x, y);
         frame();
         io.AddMouseButtonEvent(0, true);
         frame();
@@ -42,6 +43,30 @@ int main() {
         click(550) == Command::quarter && click(650) == Command::half &&
         click(740) == Command::normal && click(72) == Command::toggle &&
         !sim.snapshot().paused;
+    click(600,155);
+    ok = ok && !view.piston;
+    click(730,362);
+    ok = ok && view.detail == 2;
+    io.AddMousePosEvent(200,300);
+    frame();
+    io.AddMouseWheelEvent(0,1);
+    frame();
+    ok = ok && view.camera.distance < Camera{}.distance;
+    for (int button : {0,1}) {
+        io.AddMouseButtonEvent(button,true);
+        frame();
+        io.AddMousePosEvent(245.f+button*50,330);
+        frame();
+        io.AddMouseButtonEvent(button,false);
+        frame();
+    }
+    ok = ok && view.camera.yaw != Camera{}.yaw && view.camera.panX != 0;
+    key(ImGuiKey_F);
+    ok = ok && view.camera.yaw == Camera{}.yaw && view.camera.panX == 0;
+    click(400,30);
+    ok = ok && !view.show3D;
+    click(280,30);
+    ok = ok && view.show3D && !view.piston;
     ImGui::DestroyContext();
     if (!ok) std::cerr << "Workbench keyboard or mouse action failed\n";
     return ok ? 0 : 1;

@@ -21,6 +21,7 @@ int run(Mode mode, Config config) {
     }
 
     Renderer renderer(handle);
+    View view;
     Simulation sim;
     PulseMonitor audio;
     if (config.paused) sim.advance(0ns, Command::toggle);
@@ -45,10 +46,12 @@ int run(Mode mode, Config config) {
         if (interactive) audio.consume(sim.advance(now - previous));
         previous = now;
         renderer.begin();
-        const auto command = workbench(sim.snapshot(), audio.received, renderer.fonts);
+        const auto command = workbench(sim.snapshot(), audio.received, renderer.fonts, view);
         if (command) audio.consume(sim.advance(0ns, command));
-        renderer.draw(width, height);
+        renderer.draw(width, height, view);
         if (!interactive) {
+            if (mode == Mode::smoke && !hasGeometry(view,height))
+                throw std::runtime_error("3D scene produced no depth samples");
             if (mode == Mode::capture && frame == 1) capture(width, height);
             if (glGetError() != GL_NO_ERROR) throw std::runtime_error("Workbench GL error");
             if (mode == Mode::smoke && frame == 1 && (width != 800 || height != 560))
@@ -56,7 +59,10 @@ int run(Mode mode, Config config) {
         }
         glfwSwapBuffers(handle);
         if (!interactive && ++frame == 2) glfwSetWindowShouldClose(handle, GLFW_TRUE);
-        if (mode == Mode::smoke && frame == 1) glfwSetWindowSize(handle, 800, 560);
+        if (mode == Mode::smoke && frame == 1) {
+            view.detail = 0;
+            glfwSetWindowSize(handle, 800, 560);
+        }
     }
     std::clog << "[runtime] Stopped at tick " << sim.snapshot().tick
               << ", received " << audio.received << " test pulses\n";

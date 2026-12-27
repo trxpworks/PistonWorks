@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include "rendering/Renderer.h"
+#include "rendering/Scene.h"
 #include <GLFW/glfw3.h>
 #include <imgui.h>
 #include <backends/imgui_impl_glfw.h>
@@ -31,6 +32,7 @@ ImFont* systemFont(const char* name, float size) {
 }
 
 Renderer::Renderer(GLFWwindow* window) {
+    scene = std::make_unique<Scene>();
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
@@ -54,12 +56,24 @@ void Renderer::begin() {
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 }
-void Renderer::draw(int width, int height) {
+void Renderer::draw(int width, int height, const View& view) {
     ImGui::Render();
     glViewport(0, 0, width, height);
     glClearColor(0.05f, 0.06f, 0.08f, 1.f);
     glClear(GL_COLOR_BUFFER_BIT);
+    scene->draw(view,height);
+    glViewport(0,0,width,height);
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+}
+bool hasGeometry(const View& view, int framebufferHeight) {
+    // UI and background passes do not write depth. Check a vertical strip
+    // through the assembly to catch empty draws even when GL reports success.
+    std::vector<float> depth(static_cast<size_t>(view.height));
+    glReadPixels(static_cast<int>(view.x+view.width*.5f),
+                 framebufferHeight-static_cast<int>(view.y+view.height),
+                 1,static_cast<int>(depth.size()),GL_DEPTH_COMPONENT,GL_FLOAT,depth.data());
+    for (float z : depth) if (z > 0 && z < 1) return true;
+    return false;
 }
 bool checkFramebuffer() {
     glClearColor(0.f, 1.f, 0.f, 1.f);

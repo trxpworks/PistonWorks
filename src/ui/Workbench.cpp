@@ -77,22 +77,101 @@ void trace(float x, float y, float w, float h, float phase, Fonts f) {
     label(f.small, x+w/2, y+h+18, muted, "-1 s", .5f);
     label(f.small, x+w, y+h+18, muted, "0 s", 1);
 }
+
+void inspector(View& view, Fonts f, float w, float bottom) {
+    auto* d = ImGui::GetWindowDrawList();
+    const float left = w-256;
+    const float x = left+18;
+    view.x = 24;
+    view.y = 84;
+    view.width = left-40;
+    view.height = bottom-view.y;
+    ImGui::SetCursorScreenPos({view.x,view.y});
+    ImGui::InvisibleButton("orbit", {view.width,view.height},
+        ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
+    auto& io = ImGui::GetIO();
+    if (ImGui::IsItemHovered()) {
+        view.camera.zoom(io.MouseWheel);
+        if (ImGui::IsMouseDoubleClicked(0)) view.camera = {};
+    }
+    if (ImGui::IsItemActive()) {
+        if (ImGui::IsMouseDragging(0)) view.camera.orbit(io.MouseDelta.x,io.MouseDelta.y);
+        if (ImGui::IsMouseDragging(1))
+            view.camera.pan(io.MouseDelta.x,io.MouseDelta.y,std::min(view.width,view.height));
+    }
+    if (ImGui::IsKeyPressed(ImGuiKey_F,false)) view.camera = {};
+    label(f.small,42,108,amber,"01   /   PREVIEW");
+    label(f.body,42,132,white,"Slider-crank");
+    char angle[24];
+    std::snprintf(angle,sizeof(angle),"%05.1f°",view.phase*360);
+    label(f.small,42,bottom-24,white,angle);
+    label(f.small,left-34,bottom-24,muted,"F  Fit view",1);
+    d->AddRect({24,84},{left-16,bottom},line);
+    d->AddRectFilled({left,84},{w-24,bottom},panel,9);
+    const float gap = std::min(43.f,(view.height-180)/5);
+    label(f.body,x,111,white,"Assembly");
+    d->AddLine({x,134},{w-42,134},line);
+
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding,4);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg,line);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered,IM_COL32(67,81,98,255));
+    ImGui::PushStyleColor(ImGuiCol_CheckMark,amber);
+    ImGui::PushStyleColor(ImGuiCol_SliderGrab,amber);
+    ImGui::PushStyleColor(ImGuiCol_SliderGrabActive,white);
+    ImGui::PushStyleColor(ImGuiCol_Button,line);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered,IM_COL32(67,81,98,255));
+    auto toggle = [&](float top, const char* name, bool& visible) {
+        ImGui::SetCursorScreenPos({x,top});
+        ImGui::Checkbox(name,&visible);
+    };
+    toggle(147,"Piston",view.piston);
+    toggle(147+gap,"Connecting rod",view.rod);
+    toggle(147+2*gap,"Crankshaft",view.crank);
+    float y = 150+3*gap;
+    label(f.small,x,y+8,muted,"SLEEVE OPACITY");
+    ImGui::SetCursorScreenPos({x,y+24});
+    ImGui::SetNextItemWidth(196);
+    int opacity = static_cast<int>(std::round(view.sleeve*100));
+    if (ImGui::SliderInt("##opacity",&opacity,0,100,"%d%%",ImGuiSliderFlags_AlwaysClamp))
+        view.sleeve = opacity*.01f;
+    label(f.small,x,y+gap+40,muted,"MESH DETAIL");
+    const char* levels[] = {"Low","Mid","High"};
+    for (int i=0; i<3; ++i) {
+        ImGui::SetCursorScreenPos({x+i*68,y+gap+56});
+        const bool active = view.detail==i;
+        ImGui::PushStyleColor(ImGuiCol_Text, active ? amber : white);
+        if (ImGui::Button(levels[i],{60,28})) view.detail=i;
+        ImGui::PopStyleColor();
+    }
+    ImGui::SetCursorScreenPos({x,bottom-48});
+    if (ImGui::Button("Reset view",{196,32})) view.camera = {};
+    ImGui::PopStyleColor(7);
+    ImGui::PopStyleVar();
+}
 }
 
-std::optional<Command> workbench(Snapshot state, std::uint64_t pulses, Fonts f) {
+std::optional<Command> workbench(Snapshot state, std::uint64_t pulses, Fonts f, View& view) {
     const auto [w,h] = ImGui::GetIO().DisplaySize;
     ImGui::SetNextWindowPos({0,0});
     ImGui::SetNextWindowSize({w,h});
     ImGui::Begin("Workbench", nullptr, ImGuiWindowFlags_NoDecoration |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings);
     auto* d = ImGui::GetWindowDrawList();
-    d->AddRectFilled({0,0}, {w,h}, ink);
+    d->AddRectFilled({0,0}, {w,67}, ink);
     for (int i = 0; i < 3; ++i) {
         float x = 27.f + 10*i;
         d->AddLine({x,44}, {x+8,22}, amber, 6);
     }
     label(f.title, 72, 32, white, "PistonWorks");
-    label(f.small, 252, 34, muted, "TIMING WORKBENCH");
+    auto tab = [&](float x, const char* name, bool scene) {
+        ImGui::SetCursorScreenPos({x,0});
+        if (ImGui::InvisibleButton(name,{116,64})) view.show3D = scene;
+        const bool selected = view.show3D == scene;
+        label(f.body,x+58,33,selected || ImGui::IsItemHovered() ? white : muted,name,.5f);
+        if (selected) d->AddRectFilled({x+10,62},{x+106,65},amber);
+    };
+    tab(235,"3D view",true);
+    tab(351,"Timing",false);
     const auto status = state.paused ? amber : mint;
     d->AddCircleFilled({w-112,33}, 4, status);
     label(f.small, w-98, 33, status, state.paused ? "PAUSED" : "RUNNING");
@@ -100,33 +179,40 @@ std::optional<Command> workbench(Snapshot state, std::uint64_t pulses, Fonts f) 
 
     const float split = w*.46f;
     const float bottom = h-120;
-    d->AddRectFilled({24,90}, {split-8,bottom}, panel, 10);
-    d->AddRectFilled({split+8,90}, {w-24,bottom}, panel, 10);
     const float phase = static_cast<float>(state.tick % 1000) / 1000;
-    label(f.body, 46, 118, white, "Cycle position");
-    label(f.small, split-30, 118, muted, "1 Hz", 1);
-    dial((split+16)/2, (bottom+142)/2,
-         std::min((split-92)/2, (bottom-188)/2), phase, f);
-    float x = split+32;
-    label(f.body, x, 118, white, "Reference signal");
-    label(f.small, w-48, 118, mint, "SINE", 1);
-    trace(x, 152, w-48-x, bottom-290, phase, f);
-    d->AddLine({x,bottom-94}, {w-48,bottom-94}, line);
-    const char* names[] = {"SIM TIME", "TICKS", "PULSES"};
-    char values[3][40];
-    std::snprintf(values[0], 40, "%.3f s", static_cast<double>(state.tick)/1000);
-    std::snprintf(values[1], 40, "%llu", static_cast<unsigned long long>(state.tick));
-    std::snprintf(values[2], 40, "%llu", static_cast<unsigned long long>(pulses));
-    for (int i = 0; i < 3; ++i) {
-        const float a = x + (w-48-x) * (i == 0 ? 0.f : i == 1 ? .39f : .74f);
-        label(f.small, a, bottom-67, muted, names[i]);
-        label(f.body, a, bottom-35, white, values[i]);
-    }
+    view.phase = phase;
+    if (view.show3D) {
+        inspector(view,f,w,bottom);
+    } else {
+        d->AddRectFilled({24,90}, {split-8,bottom}, panel, 10);
+        d->AddRectFilled({split+8,90}, {w-24,bottom}, panel, 10);
+        label(f.body, 46, 118, white, "Cycle position");
+        label(f.small, split-30, 118, muted, "1 Hz", 1);
+        dial((split+16)/2, (bottom+142)/2,
+             std::min((split-92)/2, (bottom-188)/2), phase, f);
+        float x = split+32;
+        label(f.body, x, 118, white, "Reference signal");
+        label(f.small, w-48, 118, mint, "SINE", 1);
+        trace(x, 152, w-48-x, bottom-290, phase, f);
+        d->AddLine({x,bottom-94}, {w-48,bottom-94}, line);
+        const char* names[] = {"SIM TIME", "TICKS", "PULSES"};
+        char values[3][40];
+        std::snprintf(values[0], 40, "%.3f s", static_cast<double>(state.tick)/1000);
+        std::snprintf(values[1], 40, "%llu", static_cast<unsigned long long>(state.tick));
+        std::snprintf(values[2], 40, "%llu", static_cast<unsigned long long>(pulses));
+        for (int i = 0; i < 3; ++i) {
+            const float a = x + (w-48-x) * (i == 0 ? 0.f : i == 1 ? .39f : .74f);
+            label(f.small, a, bottom-67, muted, names[i]);
+            label(f.body, a, bottom-35, white, values[i]);
+        }
 
+    }
     std::optional<Command> command;
-    if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) command = Command::toggle;
-    if (ImGui::IsKeyPressed(ImGuiKey_RightArrow) && state.paused) command = Command::step;
-    if (ImGui::IsKeyPressed(ImGuiKey_R, false)) command = Command::reset;
+    if (!ImGui::GetIO().WantTextInput) {
+        if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) command = Command::toggle;
+        if (ImGui::IsKeyPressed(ImGuiKey_RightArrow) && state.paused) command = Command::step;
+        if (ImGui::IsKeyPressed(ImGuiKey_R, false)) command = Command::reset;
+    }
 
     auto button = [&](float left, float width, const char* text, Command action,
                       bool active = false, bool enabled = true) {
@@ -149,8 +235,13 @@ std::optional<Command> workbench(Snapshot state, std::uint64_t pulses, Fonts f) 
     button(w-188, 78, "0.5x", Command::half, state.speedQuarters == 2);
     button(w-102, 78, "1x", Command::normal, state.speedQuarters == 4);
     ImGui::PopStyleVar();
-    label(f.small, 24, h-27, muted, "SPACE  Run / pause     RIGHT  Step     R  Reset     ESC  Exit");
-    label(f.small, w-24, h-27, muted, w < 900 ? "Audio off" : "1 ms step   /   Audio off", 1);
+    label(f.small, 24, h-27, muted, view.show3D ?
+        "Left drag  Orbit    Right drag  Pan    Wheel  Zoom" :
+        "SPACE  Run / pause     RIGHT  Step     R  Reset     ESC  Exit");
+    if (view.show3D)
+        label(f.small,w-24,h-27,muted,w < 900 ? "ESC  Exit" : "SPACE  Run / pause     ESC  Exit",1);
+    else
+        label(f.small,w-24,h-27,muted,w < 900 ? "Audio off" : "1 ms step   /   Audio off",1);
     ImGui::End();
     return command;
 }
