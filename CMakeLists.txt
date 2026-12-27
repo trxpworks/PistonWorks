@@ -24,15 +24,52 @@ FetchContent_Declare(glfw
 FetchContent_MakeAvailable(glfw)
 find_package(OpenGL REQUIRED)
 
-add_executable(PistonWorks src/main.cpp)
-target_compile_features(PistonWorks PRIVATE cxx_std_20)
-target_link_libraries(PistonWorks PRIVATE glfw OpenGL::GL)
-if(MSVC)
-  target_compile_options(PistonWorks PRIVATE /W4 /permissive- /Zc:__cplusplus)
+set(imgui_archive "${PROJECT_SOURCE_DIR}/out/imgui-1.91.9b.zip")
+if(NOT EXISTS "${imgui_archive}")
+  set(imgui_archive "https://codeload.github.com/ocornut/imgui/zip/refs/tags/v1.91.9b")
 endif()
+FetchContent_Declare(imgui
+  URL "${imgui_archive}"
+  URL_HASH SHA256=fd37507c8476a6d14cc7c4b352401f31bcbd0f0d995d35390811e968c466f46e
+  TLS_VERIFY ON)
+FetchContent_MakeAvailable(imgui)
+add_library(workbench_ui STATIC
+  ${imgui_SOURCE_DIR}/imgui.cpp
+  ${imgui_SOURCE_DIR}/imgui_draw.cpp
+  ${imgui_SOURCE_DIR}/imgui_tables.cpp
+  ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+  ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+target_include_directories(workbench_ui PUBLIC ${imgui_SOURCE_DIR})
+target_link_libraries(workbench_ui PUBLIC glfw OpenGL::GL)
+
+function(piston_target target)
+  target_include_directories(${target} PRIVATE src)
+  target_compile_features(${target} PRIVATE cxx_std_20)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4 /permissive- /Zc:__cplusplus /utf-8)
+  endif()
+endfunction()
+
+add_library(runtime STATIC src/physics/Simulation.cpp src/core/Config.cpp)
+piston_target(runtime)
+add_executable(PistonWorks src/main.cpp src/core/Application.cpp src/core/Window.cpp
+  src/rendering/Renderer.cpp src/ui/Workbench.cpp)
+piston_target(PistonWorks)
+target_link_libraries(PistonWorks PRIVATE runtime workbench_ui)
 
 enable_testing()
 add_test(NAME startup COMMAND PistonWorks --version)
 set_tests_properties(startup PROPERTIES PASS_REGULAR_EXPRESSION "PistonWorks")
 add_test(NAME graphics COMMAND PistonWorks --probe)
 set_tests_properties(graphics PROPERTIES TIMEOUT 30 LABELS gpu)
+add_executable(runtime_tests tests/runtime.cpp)
+piston_target(runtime_tests)
+target_link_libraries(runtime_tests PRIVATE runtime)
+add_test(NAME runtime COMMAND runtime_tests)
+add_test(NAME workbench COMMAND PistonWorks --smoke)
+set_tests_properties(workbench PROPERTIES TIMEOUT 45 LABELS gpu)
+add_executable(control_tests tests/controls.cpp src/ui/Workbench.cpp)
+piston_target(control_tests)
+target_link_libraries(control_tests PRIVATE runtime workbench_ui)
+add_test(NAME controls COMMAND control_tests)

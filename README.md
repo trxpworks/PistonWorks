@@ -1,8 +1,29 @@
 # PistonWorks
 
-Windows x64 engine simulator in development. Phase 1 provides a C++20 build,
-startup test and graphics check. The executable runs in a console and exits
-after testing a hidden window. There is no interactive simulator yet.
+Windows x64 engine simulator in development. Phase 2 opens a timing workbench
+with a one-second reference cycle. The dial and sine wave illustrate simulated
+time. There is no engine model or audible output yet.
+
+## Run
+
+After building, open `out/release/PistonWorks.exe`. Use Space to pause or
+resume, Right Arrow to advance 1 ms while paused, R to reset time and Escape
+to exit. Click a rate button for quarter, half or normal speed. Reset keeps
+the selected speed and pause state. Minimizing suspends the clock.
+
+To override the defaults, run `.\out\release\PistonWorks.exe --config workbench.cfg`
+with a plain text file like this one.
+
+```text
+width 1080
+height 720
+paused 0
+```
+
+Width accepts 800–3840, height accepts 560–2160 and paused accepts 0 or 1.
+Missing settings use defaults. Errors and lifecycle messages go to the console.
+For a repeatable preview, `--capture` optionally takes the same settings file,
+renders offscreen and writes or replaces `workbench.bmp` in the current folder.
 
 ## Build and test
 
@@ -13,18 +34,19 @@ MSVC, the Windows SDK and C++ CMake tools for Windows. The build uses CMake
 ```powershell
 .\build.cmd debug
 .\build.cmd release
-.\out\release\PistonWorks.exe --probe
+.\out\release\PistonWorks.exe
 ```
 
 Each build script invocation sets up the x64 compiler for that process,
 configures the matching preset, builds with two jobs and runs CTest.
-The first configuration downloads GLFW 3.4 from GitHub unless the archive
-is cached locally. CMake verifies its SHA-256 in either case. To cache it
+The first configuration downloads GLFW 3.4 and Dear ImGui 1.91.9b from
+GitHub unless cached locally. CMake verifies both SHA-256 hashes. To cache them
 for both builds before configuring, run
 
 ```powershell
 New-Item -ItemType Directory -Force out | Out-Null
 curl.exe -fL https://codeload.github.com/glfw/glfw/zip/refs/tags/3.4 -o out/glfw-3.4.zip
+curl.exe -fL https://codeload.github.com/ocornut/imgui/zip/refs/tags/v1.91.9b -o out/imgui-1.91.9b.zip
 ```
 
 Generated files are under `out/`. Use a fresh checkout to repeat a clean
@@ -35,18 +57,35 @@ build. In a Visual Studio x64 developer prompt you can also run
 ## Checks
 
 - **startup** runs `--version` without graphics.
-- **graphics** runs `--probe` (also the default). It needs a Windows desktop
+- **runtime** tests clock behavior at different frame rates, pulse delivery,
+  timing controls and settings validation with no UI or graphics dependency.
+- **controls** exercises keyboard shortcuts and mouse clicks in a headless UI.
+- **workbench** runs `--smoke` to draw, resize to 800 × 560 and shut down.
+- **graphics** runs `--probe`. It needs a Windows desktop
   session with an OpenGL 3.3 Core driver. It prints the active renderer and
   driver version, then checks framebuffer readback. A pass confirms basic
   rendering only. Frame rate and memory use still need benchmarks.
 
 If graphics initialization fails, check the GPU driver and try a local desktop
-session. To isolate startup in a developer prompt, use
+session. To run all non-GPU checks in a developer prompt, use
 `ctest --preset debug -LE gpu`.
+
+## Runtime boundaries
+
+- `core/Application` owns the event loop. `Window` owns the GLFW context.
+  The renderer releases the UI, fonts and graphics resources before the window.
+- `physics/Simulation` owns the integer clock. It carries fractional time
+  between frames and limits catch-up to 100 ms per update after a stall.
+- `ui/Workbench` reads a snapshot and sends commands back to the clock.
+- `audio/PulseMonitor` counts timestamped test pulses every 250 simulated ms.
+  The current synchronous handoff is for testing. Engine sound will need its
+  own buffered event transport.
 
 ## Dependencies
 
 OpenGL is linked through the Windows SDK. [GLFW 3.4](https://github.com/glfw/glfw/tree/3.4)
 uses the [zlib/libpng license](https://github.com/glfw/glfw/blob/3.4/LICENSE.md).
-Keep its notice with future distributions. Add further dependencies as their
-modules are introduced.
+[Dear ImGui](https://github.com/ocornut/imgui/blob/v1.91.9b/LICENSE.txt)
+uses the MIT license. Keep both notices with future distributions. The
+workbench loads fonts from Windows at runtime and falls back to the built-in
+ImGui font when a face is missing.
