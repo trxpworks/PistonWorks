@@ -99,6 +99,7 @@ void Scene::upload(int detail) {
 }
 
 void Scene::draw(const View& v, int framebufferHeight) {
+    stats = {};
     if (!v.show3D || v.width < 1 || v.height < 1) return;
     if (v.detail != quality) upload(v.detail);
     assemble(v,batches);
@@ -107,6 +108,7 @@ void Scene::draw(const View& v, int framebufferHeight) {
     glBindVertexArray(buffers.front().vao);
     glUseProgram(backdrop);
     glDrawArrays(GL_TRIANGLES,0,3);
+    stats.calls = stats.triangles = 1;
 
     glm::vec3 eye;
     const auto vp = cameraMatrix(v,eye);
@@ -125,7 +127,10 @@ void Scene::draw(const View& v, int framebufferHeight) {
         glBindVertexArray(b.vao);
         glBindBuffer(GL_ARRAY_BUFFER,b.instances);
         glBufferData(GL_ARRAY_BUFFER,data.size()*sizeof(Instance),data.data(),GL_STREAM_DRAW);
+        stats.instances += static_cast<unsigned>(data.size());
         auto drawBatch = [&] {
+            ++stats.calls;
+            stats.triangles += static_cast<unsigned>(b.count/3) * static_cast<unsigned>(data.size());
             glDrawElementsInstanced(GL_TRIANGLES,b.count,GL_UNSIGNED_INT,nullptr,
                                     static_cast<GLsizei>(data.size()));
         };

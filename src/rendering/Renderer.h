@@ -1,5 +1,6 @@
 #pragma once
 #include "rendering/View.h"
+#include "diagnostics/Performance.h"
 #include <memory>
 struct GLFWwindow;
 struct ImFont;
@@ -13,7 +14,7 @@ public:
     Renderer(const Renderer&) = delete;
     Renderer& operator=(const Renderer&) = delete;
     void begin();
-    void draw(int width, int height, const View& view);
+    DrawStats draw(int width, int height, const View& view);
     Fonts fonts{};
 private:
     std::unique_ptr<Scene> scene;

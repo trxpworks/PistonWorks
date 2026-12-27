@@ -2,6 +2,8 @@
 #include "core/Window.h"
 #include "audio/PulseMonitor.h"
 #include "ui/Workbench.h"
+#include "ui/Diagnostics.h"
+#include <thread>
 #include <GLFW/glfw3.h>
 #include <iostream>
 #include <stdexcept>
@@ -12,6 +14,9 @@ using Clock = std::chrono::steady_clock;
 
 int run(Mode mode, Config config) {
     const bool interactive = mode == Mode::interactive;
+    const bool benchmark = mode == Mode::benchmark;
+    const bool statsCapture = mode == Mode::captureStats;
+    const bool timed = interactive || benchmark || statsCapture;
     Window window(config, interactive);
     auto* handle = window.handle();
     if (mode == Mode::probe) {
@@ -25,10 +30,23 @@ int run(Mode mode, Config config) {
     Simulation sim;
     PulseMonitor audio;
     if (config.paused) sim.advance(0ns, Command::toggle);
-    if (!interactive) {
+    if (!timed) {
         for (int i = 0; i < 6; ++i) audio.consume(sim.advance(100ms));
     }
+    Diagnostics diagnostics;
+    diagnostics.visible = statsCapture;
+    Performance perf;
+    perf.reset();
+    if (benchmark) {
+        view.detail = 0;
+        csvHeader(std::cout);
+    }
+    int samples = 0;
+    bool warming = benchmark || statsCapture;
     auto previous = Clock::now();
+    auto start = previous;
+    auto stageStart = start;
+    auto ms = [](auto duration) { return std::chrono::duration<double,std::milli>(duration).count(); };
     int frame = 0;
     std::clog << "[runtime] Fixed step 1 ms, silent pulse monitor online\n";
     while (!glfwWindowShouldClose(handle)) {
@@ -38,27 +56,58 @@ int run(Mode mode, Config config) {
         glfwGetFramebufferSize(handle, &width, &height);
         if (interactive && (!width || !height || glfwGetWindowAttrib(handle, GLFW_ICONIFIED))) {
             glfwWaitEventsTimeout(0.1);
-            previous = Clock::now();
+            perf.reset();
+            previous = start = Clock::now();
             continue;
         }
 
         const auto now = Clock::now();
-        if (interactive) audio.consume(sim.advance(now - previous));
+        if (timed) audio.consume(sim.advance(now - previous));
         previous = now;
+        const auto simulated = Clock::now();
+        if (benchmark) view.camera.yaw = .68f + static_cast<float>(ms(now-stageStart)*.0005);
         renderer.begin();
         const auto command = workbench(sim.snapshot(), audio.received, renderer.fonts, view);
         if (command) audio.consume(sim.advance(0ns, command));
-        renderer.draw(width, height, view);
+        diagnostics.draw(perf);
+        const auto built = Clock::now();
+        const auto draws = renderer.draw(width, height, view);
+        const auto rendered = Clock::now();
+        const bool saveStats = statsCapture && perf.latest().frames;
         if (!interactive) {
-            if (mode == Mode::smoke && !hasGeometry(view,height))
+            if ((mode == Mode::smoke || (benchmark && warming && frame == 0)) &&
+                (!draws.instances || !hasGeometry(view,height)))
                 throw std::runtime_error("3D scene produced no depth samples");
-            if (mode == Mode::capture && frame == 1) capture(width, height);
+            if ((mode == Mode::capture && frame == 1) || saveStats) capture(width, height);
+            if (timed) glFinish();
             if (glGetError() != GL_NO_ERROR) throw std::runtime_error("Workbench GL error");
             if (mode == Mode::smoke && frame == 1 && (width != 800 || height != 560))
                 throw std::runtime_error("Framebuffer resize failed");
         }
         glfwSwapBuffers(handle);
-        if (!interactive && ++frame == 2) glfwSetWindowShouldClose(handle, GLFW_TRUE);
+        if (interactive && diagnostics.limit)
+            std::this_thread::sleep_until(start + 33'333'334ns);
+        const auto end = Clock::now();
+        if (warming) {
+            ++frame;
+            if (end-stageStart >= 2s) {
+                perf.reset();
+                warming = false;
+            }
+        } else if (perf.record({ms(end-start),ms(simulated-now),ms(built-simulated),
+                                ms(rendered-built),ms(end-rendered)},draws) && benchmark) {
+            csvRow(std::cout,view.detail,perf.latest());
+            if (++samples == 15) {
+                if (view.detail == 2) break;
+                ++view.detail;
+                frame = 0;
+                samples = 0;
+                warming = true;
+                stageStart = end;
+            }
+        }
+        start = end;
+        if (saveStats || (!timed && ++frame == 2)) glfwSetWindowShouldClose(handle, GLFW_TRUE);
         if (mode == Mode::smoke && frame == 1) {
             view.detail = 0;
             glfwSetWindowSize(handle, 800, 560);

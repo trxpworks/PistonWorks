@@ -1,6 +1,6 @@
 # PistonWorks
 
-Windows x64 engine simulator in development. Phase 3 opens a 3D slider-crank
+Windows x64 engine simulator in development. Phase 4 opens a 3D slider-crank
 preview. A one-second reference clock drives this single-cylinder fixture.
 It has no GT-R dimensions, combustion dynamics or audible output yet.
 
@@ -31,6 +31,36 @@ Width accepts 800–3840, height accepts 560–2160 and paused accepts 0 or 1.
 Missing settings use defaults. Errors and lifecycle messages go to the console.
 For a repeatable preview, `--capture` optionally takes the same settings file,
 renders offscreen and writes or replaces `workbench.bmp` in the current folder.
+
+## Performance
+
+Click the FPS readout or press **F3** to show a movable performance panel.
+Press **F4** to toggle a 30 FPS ceiling in addition to display synchronization.
+The ceiling does not change the simulation step. The frame-time graph covers
+120 frames on a 0–50 ms scale. Values refresh about once per second.
+
+To measure rendering throughput, run the Release executable from PowerShell.
+
+```powershell
+.\out\release\PistonWorks.exe --benchmark | Set-Content -Encoding ascii out\benchmark.csv
+```
+
+Keep other workloads quiet. The hidden 1080 × 720 workbench orbits the preview
+with swap synchronization off and waits for GPU completion every frame.
+Each of Low, Mid and High warms up for two seconds and produces 15 CSV rows.
+Each row covers at least a second. Divide total frames by total seconds to
+combine rows. A complete run has 45 data rows. Compare runs on the same
+hardware, driver and build. This does not benchmark a full engine or audio.
+
+- Frame duration includes polling and bookkeeping. Section times are elapsed
+  milliseconds on the main thread. Render includes GL submission. Present
+  includes swap, GPU synchronization in benchmarks and any interactive cap wait.
+- CPU uses Windows process time divided by elapsed time and logical processor
+  count. RAM is the working set in MiB. The CSV also includes private commit.
+- Scene draws and triangles include the backdrop and both sleeve passes,
+  excluding UI. Part instances count each component once.
+- `--capture-stats` warms up, samples and writes a diagnostic `workbench.bmp`
+  in the current directory. It replaces any previous capture.
 
 ## Build and test
 
@@ -65,6 +95,8 @@ build. In a Visual Studio x64 developer prompt you can also run
 ## Checks
 
 - **startup** runs `--version` without graphics.
+- **performance** checks sampling windows, averages, peak frame times, memory
+  counters, chart wraparound, reset and CSV output.
 - **runtime** tests clock behavior at different frame rates, pulse delivery,
   timing controls and settings validation with no UI or graphics dependency.
 - **controls** exercises keyboard shortcuts and mouse clicks in a headless UI.

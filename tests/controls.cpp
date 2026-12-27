@@ -1,4 +1,5 @@
 #include "ui/Workbench.h"
+#include "ui/Diagnostics.h"
 #include <imgui.h>
 #include <iostream>
 
@@ -13,9 +14,12 @@ int main() {
     io.Fonts->Build();
     Simulation sim;
     View view;
+    Performance perf;
+    Diagnostics diagnostics;
     auto frame = [&]() {
         ImGui::NewFrame();
         auto cmd = workbench(sim.snapshot(), 0, {font, font, font, font}, view);
+        diagnostics.draw(perf);
         ImGui::Render();
         sim.advance({}, cmd);
         return cmd;
@@ -67,6 +71,12 @@ int main() {
     ok = ok && !view.show3D;
     click(280,30);
     ok = ok && view.show3D && !view.piston;
+    key(ImGuiKey_F3);
+    key(ImGuiKey_F4);
+    ok = ok && diagnostics.visible && diagnostics.limit;
+    key(ImGuiKey_F3);
+    key(ImGuiKey_F4);
+    ok = ok && !diagnostics.visible && !diagnostics.limit;
     ImGui::DestroyContext();
     if (!ok) std::cerr << "Workbench keyboard or mouse action failed\n";
     return ok ? 0 : 1;

@@ -155,7 +155,8 @@ std::optional<Command> workbench(Snapshot state, std::uint64_t pulses, Fonts f, 
     ImGui::SetNextWindowPos({0,0});
     ImGui::SetNextWindowSize({w,h});
     ImGui::Begin("Workbench", nullptr, ImGuiWindowFlags_NoDecoration |
-        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings);
+        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoBringToFrontOnFocus);
     auto* d = ImGui::GetWindowDrawList();
     d->AddRectFilled({0,0}, {w,67}, ink);
     for (int i = 0; i < 3; ++i) {

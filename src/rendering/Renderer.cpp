@@ -56,7 +56,7 @@ void Renderer::begin() {
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 }
-void Renderer::draw(int width, int height, const View& view) {
+DrawStats Renderer::draw(int width, int height, const View& view) {
     ImGui::Render();
     glViewport(0, 0, width, height);
     glClearColor(0.05f, 0.06f, 0.08f, 1.f);
@@ -64,6 +64,7 @@ void Renderer::draw(int width, int height, const View& view) {
     scene->draw(view,height);
     glViewport(0,0,width,height);
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+    return scene->stats;
 }
 bool hasGeometry(const View& view, int framebufferHeight) {
     // UI and background passes do not write depth. Check a vertical strip
