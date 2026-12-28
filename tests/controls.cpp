@@ -14,15 +14,17 @@ int main() {
     io.Fonts->Build();
     Simulation sim;
     View view;
+    Workbench controls;
+    bool focused=true;
     Performance perf;
     Diagnostics diagnostics;
     auto frame = [&]() {
         ImGui::NewFrame();
-        auto cmd = workbench(sim.snapshot(), 0, {font, font, font, font}, view);
+        auto input = controls.draw(sim.read(), 0, {font, font, font, font}, view, focused);
         diagnostics.draw(perf);
         ImGui::Render();
-        sim.advance({}, cmd);
-        return cmd;
+        input.apply(sim);
+        return input.action;
     };
     auto key = [&](ImGuiKey k) {
         io.AddKeyEvent(k, true);
@@ -31,7 +33,7 @@ int main() {
         frame();
         return cmd;
     };
-    auto click = [&](float x, float y = 480) {
+    auto click = [&](float x, float y = 520) {
         io.AddMousePosEvent(x, y);
         frame();
         io.AddMouseButtonEvent(0, true);
@@ -40,24 +42,37 @@ int main() {
         return frame();
     };
     frame();
-    bool ok = !click(180) && key(ImGuiKey_Space) == Command::toggle &&
-        sim.snapshot().paused && click(180) == Command::step &&
+    bool ok = true;
+    auto check=[&](int line,bool passed){
+        if(!passed){std::cerr<<"Input check failed at line "<<line<<'\n';ok=false;}
+    };
+    check(__LINE__,key(ImGuiKey_P) == Command::toggle &&
+        sim.snapshot().paused && click(270) == Command::step &&
         key(ImGuiKey_RightArrow) == Command::step && sim.snapshot().tick == 2 &&
-        key(ImGuiKey_R) == Command::reset && sim.snapshot().tick == 0 &&
-        click(550) == Command::quarter && click(650) == Command::half &&
-        click(740) == Command::normal && click(72) == Command::toggle &&
-        !sim.snapshot().paused;
-    click(700,110);
-    ok = ok && view.parts;
+        key(ImGuiKey_Backspace) == Command::reset && sim.snapshot().tick == 0 &&
+        click(72) == Command::toggle && !sim.snapshot().paused);
+    auto speed=[&](int index){
+        click(280);
+        return click(270,369.f+34*index);
+    };
+    check(__LINE__,speed(2)==Command::quarter);
+    check(__LINE__,speed(1)==Command::half);
+    check(__LINE__,speed(0)==Command::normal);
+    auto more=[&](int index){
+        click(730,30);
+        click(592,80.f+36*index);
+    };
+    more(1);
+    check(__LINE__,view.parts);
     click(600,150);
-    ok = ok && !view.piston;
-    click(730,382);
-    ok = ok && view.detail == 2;
+    check(__LINE__,!view.piston);
+    click(730,425);
+    check(__LINE__,view.detail == 2);
     io.AddMousePosEvent(200,300);
     frame();
     io.AddMouseWheelEvent(0,1);
     frame();
-    ok = ok && view.camera.distance < Camera{}.distance;
+    check(__LINE__,view.camera.distance < Camera{}.distance);
     for (int button : {0,1}) {
         io.AddMouseButtonEvent(button,true);
         frame();
@@ -66,32 +81,151 @@ int main() {
         io.AddMouseButtonEvent(button,false);
         frame();
     }
-    ok = ok && view.camera.yaw != Camera{}.yaw && view.camera.panX != 0;
+    check(__LINE__,view.camera.yaw != Camera{}.yaw && view.camera.panX != 0);
     key(ImGuiKey_F);
-    ok = ok && view.camera.yaw == Camera{}.yaw && view.camera.panX == 0;
-    click(400,30);
-    ok = ok && !view.show3D;
-    click(280,30);
-    ok = ok && view.show3D && !view.piston;
+    check(__LINE__,view.camera.yaw == Camera{}.yaw && view.camera.panX == 0);
+    more(0);
+    check(__LINE__,!view.show3D);
+    more(0);
+    check(__LINE__,view.show3D && !view.piston);
     click(580,110);
-    ok = ok && !view.parts && key(ImGuiKey_I)==Command::ignition && sim.snapshot().ignition;
-    click(690,275);
-    ok = ok && sim.snapshot().starter;
+    check(__LINE__,!view.parts && key(ImGuiKey_I)==Command::ignition && sim.read().ignition);
+    key(ImGuiKey_I);
+    click(650,205);
+    check(__LINE__,sim.read().ignition && sim.read().starter);
     for (int i=0;i<15;++i) sim.advance(std::chrono::milliseconds(100));
-    ok = ok && sim.snapshot().rpm>650;
-    click(675,336);
-    click(690,392);
-    ok = ok && sim.snapshot().throttle>0 && sim.snapshot().load>0;
-    key(ImGuiKey_R);
-    key(ImGuiKey_Space);
-    click(561,529);
-    ok = ok && sim.snapshot().angle>100 && !sim.snapshot().ignition;
+    check(__LINE__,sim.read().rpm>650);
+    auto settle=[&](double throttle){
+        for(int n=0;n<18;++n)frame();
+        if(std::abs(sim.read().throttle-throttle)>.00001){
+            std::cerr<<"Throttle "<<sim.read().throttle<<" expected "<<throttle<<'\n';
+            ok=false;
+        }
+    };
+    auto hold=[&](ImGuiKey k,bool down){io.AddKeyEvent(k,down);frame();};
+    ImGuiKey keys[]{ImGuiKey_Q,ImGuiKey_W,ImGuiKey_E,ImGuiKey_R};
+    double amounts[]{.01,.1,.2,1.};
+    for(int i=0;i<4;++i) {
+        hold(keys[i],true);
+        settle(amounts[i]);
+        hold(keys[i],false);
+        settle(0);
+        io.AddMousePosEvent(560.f+i*57,336);
+        frame();
+        io.AddMouseButtonEvent(0,true);
+        settle(amounts[i]);
+        io.AddMouseButtonEvent(0,false);
+        settle(0);
+    }
+    io.AddMousePosEvent(646,288);
+    frame();
+    io.AddMouseButtonEvent(0,true);
+    settle(.5);
+    io.AddMouseButtonEvent(0,false);
+    settle(0);
+    io.AddMousePosEvent(205,300);
+    io.DeltaTime=1.f/30;
+    hold(ImGuiKey_W,true);
+    check(__LINE__,std::abs(sim.read().throttle-.075)<1.e-6);
+    hold(ImGuiKey_Space,true);
+    hold(ImGuiKey_W,false);
+    settle(.1);
+    io.AddMouseWheelEvent(0,1);
+    settle(.112);
+    io.AddMouseWheelEvent(0,100);
+    settle(1);
+    io.AddMouseWheelEvent(0,-100);
+    settle(0);
+    check(__LINE__,view.camera.distance==Camera{}.distance && !sim.read().paused);
+    hold(ImGuiKey_E,true);
+    hold(ImGuiKey_E,false);
+    settle(.2);
+    hold(ImGuiKey_Space,false);
+    settle(0);
+    // Exercise the live GT-R as well as checking pedal targets.
+    for(int i=0;i<25;++i)sim.advance(std::chrono::milliseconds(100));
+    const double idle=sim.read().rpm;
+    hold(ImGuiKey_W,true);
+    for(int i=0;i<24;++i){
+        frame();
+        sim.advance(std::chrono::milliseconds(33));
+    }
+    const double revs=sim.read().rpm;
+    hold(ImGuiKey_W,false);
+    for(int i=0;i<90;++i){
+        frame();
+        sim.advance(std::chrono::milliseconds(33));
+    }
+    std::cout<<"GT-R rpm at idle, W, release: "<<idle<<", "<<revs<<", "<<sim.read().rpm<<'\n';
+    check(__LINE__,revs>idle+100 && std::abs(sim.read().rpm-idle)<100);
+    hold(ImGuiKey_R,true);
+    focused=false;
+    frame();
+    check(__LINE__,sim.read().throttle==0 && sim.read().rpm>650);
+    focused=true;
+    settle(0);
+    hold(ImGuiKey_R,false);
+    hold(ImGuiKey_W,true);
+    key(ImGuiKey_P);
+    check(__LINE__,sim.read().paused && sim.read().throttle==0);
+    key(ImGuiKey_P);
+    settle(0);
+    hold(ImGuiKey_W,false);
+    hold(ImGuiKey_W,true);
+    key(ImGuiKey_F1);
+    check(__LINE__,ImGui::IsPopupOpen(nullptr,ImGuiPopupFlags_AnyPopup) && sim.read().throttle==0);
+    key(ImGuiKey_Escape);
+    hold(ImGuiKey_W,false);
+    key(ImGuiKey_UpArrow);
+    check(__LINE__,sim.read().gear==1);
+    sim.advance(std::chrono::milliseconds(100));
+    sim.advance(std::chrono::milliseconds(100));
+    hold(ImGuiKey_R,true);
+    click(717,410);
+    check(__LINE__,sim.read().gear==2 && sim.read().throttle>.5);
+    hold(ImGuiKey_R,false);
+    sim.advance(std::chrono::milliseconds(100));
+    sim.advance(std::chrono::milliseconds(100));
+    key(ImGuiKey_DownArrow);
+    check(__LINE__,sim.read().gear==1);
+    click(590,453);
+    check(__LINE__,sim.read().gear==0);
+    hold(ImGuiKey_B,true);
+    check(__LINE__,sim.read().braking);
+    hold(ImGuiKey_B,false);
+    check(__LINE__,!sim.read().braking);
+    more(2);
+    click(690,340);
+    check(__LINE__,sim.read().load>0);
+    for(int i=0;i<10;++i)sim.advance(std::chrono::milliseconds(100));
+    check(__LINE__,sim.read().stalled);
+    key(ImGuiKey_S);
+    check(__LINE__,sim.read().starter && sim.read().load==0);
+    for(int i=0;i<15;++i)sim.advance(std::chrono::milliseconds(100));
+    click(690,340);
+    click(645,405);
+    check(__LINE__,sim.read().load==0);
+    click(580,110);
+    click(650,205);
+    check(__LINE__,!sim.read().ignition);
+    key(ImGuiKey_Backspace);
+    key(ImGuiKey_S);
+    check(__LINE__,sim.read().starter && sim.read().ignition);
+    hold(ImGuiKey_W,true);
+    click(600,30);
+    check(__LINE__,view.lab && sim.read().throttle==0);
+    view.lab=false;
+    hold(ImGuiKey_W,false);
+    key(ImGuiKey_Backspace);
+    key(ImGuiKey_P);
+    click(561,518);
+    check(__LINE__,sim.snapshot().angle>100 && !sim.snapshot().ignition);
     key(ImGuiKey_F3);
     key(ImGuiKey_F4);
-    ok = ok && diagnostics.visible && diagnostics.limit;
+    check(__LINE__,diagnostics.visible && diagnostics.limit);
     key(ImGuiKey_F3);
     key(ImGuiKey_F4);
-    ok = ok && !diagnostics.visible && !diagnostics.limit;
+    check(__LINE__,!diagnostics.visible && !diagnostics.limit);
     ImGui::DestroyContext();
     if (!ok) std::cerr << "Workbench keyboard or mouse action failed\n";
     return ok ? 0 : 1;

@@ -26,6 +26,11 @@ Window::Window(Config config, bool visible) {
     std::clog << "Renderer: " << glGetString(GL_RENDERER)
               << "\nOpenGL: " << glGetString(GL_VERSION) << " (core)\n";
 }
+int Window::refreshRate() const {
+    auto* monitor = glfwGetPrimaryMonitor();
+    const auto* mode = monitor ? glfwGetVideoMode(monitor) : nullptr;
+    return mode && mode->refreshRate > 0 ? mode->refreshRate : 60;
+}
 Window::~Window() {
     glfwDestroyWindow(window);
     glfwTerminate();

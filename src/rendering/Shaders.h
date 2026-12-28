@@ -33,11 +33,13 @@ void main() {
     // Two virtual strip lights and a soft sky reflection on machined metal.
     float a = abs(dot(R, normalize(vec3(.65,.07,.76))));
     float b = abs(dot(R, normalize(vec3(.85,-.2,-.53))));
-    float studio = .28 + .40*smoothstep(-.34,.35,R.y)
-                 + .66*exp(-a*a*40.) + .52*exp(-b*b*110.);
-    vec3 lit = material.rgb*(studio + .31*key);
-    lit += vec3(.58,.74,.9)*edge*.53;
-    lit += vec3(1.,.9,.74)*pow(max(dot(R,L),0.),42.)*.6;
+    float studio = .18 + .36*smoothstep(-.18,.38,R.y)
+                 + .85*exp(-a*a*76.) + .65*exp(-b*b*160.);
+    vec3 lit = material.rgb*(studio + .37*key);
+    lit += vec3(.63,.76,.94)*edge*.42;
+    lit += vec3(1.,.95,.86)*pow(max(dot(R,L),0.),40.)*.72;
+    float rim = max(0.,dot(R,normalize(vec3(-.88,.14,-.45))));
+    lit += vec3(1.,.45,.16)*pow(rim,12.)*.48;
     float alpha = material.a;
     if (alpha < 1.) alpha *= mix(.38 + edge,1.,alpha*alpha);
     pixel = vec4(lit,clamp(alpha,0.,1.));
@@ -57,11 +59,13 @@ in vec2 uv;
 out vec4 pixel;
 void main() {
     vec2 p = uv-.5;
-    float glow = exp(-5.*dot(p,p));
-    vec2 grid = abs(mod(gl_FragCoord.xy,24.)-12.);
-    float dotMask = 1.-step(1.,max(grid.x,grid.y));
-    pixel = vec4(vec3(.065,.085,.11) + glow*vec3(.10,.13,.16)
-                + dotMask*.058,1.);
+    vec2 q=p-vec2(0.,.14);
+    float glow=exp(-6.*dot(q,q));
+    float floorLight=exp(-28.*(p.y+.34)*(p.y+.34)-5.*p.x*p.x);
+    float shadow=exp(-220.*(p.y+.32)*(p.y+.32)-13.*p.x*p.x);
+    vec3 c=vec3(.051,.059,.071)+glow*vec3(.17,.19,.22);
+    c+=vec3(.115,.121,.13)*floorLight;
+    pixel=vec4(c*(1.-.78*shadow),1.);
 }
 )GLSL";
 }

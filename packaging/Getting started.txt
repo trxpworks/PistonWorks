@@ -1,0 +1,59 @@
+PISTONWORKS   /   Windows x64 engineering preview 0.5
+
+FIRST RUN
+
+Extract the portable ZIP to a new folder or run PistonWorksSetup.exe.
+The installer opens its folder when finished. Open PistonWorks.exe.
+Windows x64, OpenGL 3.3 and a working graphics driver are required.
+The simulation can run without a sound device. Start at low volume.
+
+DRIVE IN STUDIO
+
+1. Studio opens on the Corvette LS7. Click Start engine or press S.
+2. Hold W to rev and release to slow down. You can hold a button too.
+   Q = 1%     W = 10%     E = 20%     R = full throttle
+   Hold Space and scroll for fine control.
+3. Press Up to select first gear. Hold R and use Up and Down to shift.
+   The clutch works automatically. Hold B to brake. N selects neutral.
+4. Click Change engine to switch to the GT-R or Aventador SVJ.
+   Each swap stops the engine. Press S to start it.
+5. Open More for the live waveform, sound mixer, cylinders or parts.
+   F1 opens the guide. P pauses, Backspace resets and Esc goes back
+   or exits. Drag to rotate, right-drag to pan and scroll to zoom.
+
+The gauge shows engine speed in RPM. The green speed shows how fast
+the simulated car is moving. Power, torque and coolant temperature
+appear below the engine. These are simulated readings.
+
+F4 toggles the 30 FPS cap. F3 opens performance readings.
+For slower systems choose More, Show or hide parts, then Low detail.
+
+OPTIONAL LEGACY WORKBENCH
+
+Start PistonWorks.exe --workbench for older builds and tools.
+
+
+Open More, select Tune engine and choose a preset. Edits affect a draft.
+Apply & reset changes the live engine and clears the vehicle run.
+Press S after returning to the engine. Escape closes the Lab or
+exits the workbench. Save your draft before exiting.
+
+Use Power test to run a sweep. Change one setting, apply and run another
+sweep to compare. Save the CSV before changing engines. Acceleration test runs
+a separate straight-line simulation. The live mixer follows the main
+engine. Damage is optional. Reset clears wear.
+
+Use My garage to save a new build or export a .piston file. Import and
+Load change the draft. Replace requires confirmation. Archive adds a
+.bak suffix. To restore a backup, give a copy a new .piston name.
+Local files and dyno CSVs live in %LOCALAPPDATA%\PistonWorks\Garage.
+
+REMOVAL AND LIMITS
+
+Close the app. Remove only the extracted preview folder or the folder
+%LOCALAPPDATA%\Programs\PistonWorks Preview 0.5.0. Keep your Garage.
+The installer does not add services, shortcuts or registry entries.
+
+This is a local, unsigned preview. Its engine behavior, sounds, damage
+limits and vehicle times are estimates for exploration. See the attached
+third-party notices. Publication and licensing are undecided.

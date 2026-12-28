@@ -1,4 +1,5 @@
 #include "diagnostics/Performance.h"
+#include "core/FramePacer.h"
 #include <cmath>
 #include <iostream>
 #include <sstream>
@@ -7,6 +8,11 @@
 #define CHECK(x) do { if (!(x)) throw std::runtime_error(#x); } while(false)
 
 int main() try {
+    using namespace std::chrono_literals;
+    const auto t = pw::FramePacer::Clock::now();
+    CHECK(pw::FramePacer::deadline(t+1ms,t,16ms)==t+16ms);
+    CHECK(pw::FramePacer::deadline(t+9ms,t,16ms)==t+25ms);
+    CHECK(pw::FramePacer::deadline(t+2s,t,33ms)==t+2s+33ms);
     pw::Performance perf;
     perf.reset();
     for (int i=0;i<49;++i)

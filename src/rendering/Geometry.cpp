@@ -132,9 +132,11 @@ mat4 cameraMatrix(const View& v, vec3& eye) {
     const vec3 right = normalize(cross(vec3(0,1,0),direction));
     const vec3 up = cross(direction,right);
     const vec3 target = vec3(0,1.66f,0) + right*c.panX + up*c.panY;
-    eye = target + direction*c.distance;
+    const float fit=v.build.model==3?1.91f:v.build.model==2?1.51f:v.build.model==1?1.22f:1.f;
+    const float margin=v.waveform?1.30f:std::clamp(1.f+(580.f-v.height)*.00065f,1.f,1.13f);
+    eye = target + direction*c.distance*fit*margin;
     const float aspect = v.width/v.height;
     const float fov = 2*std::atan(std::tan(radians(15.f))/std::min(1.f,aspect/1.22f));
-    return perspective(fov,aspect,.08f,80.f)*lookAt(eye,target,up);
+    return perspective(fov,aspect,.08f,120.f)*lookAt(eye,target,up);
 }
 }

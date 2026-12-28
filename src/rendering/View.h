@@ -1,4 +1,5 @@
 #pragma once
+#include "physics/Build.h"
 #include <algorithm>
 #include <cmath>
 
@@ -24,6 +25,13 @@ struct Camera {
 };
 
 struct View {
+    Build build{};
+    float rotorAngle{};
+    bool lab=false;
+    int tool=0;
+    bool waveform=false;
+    std::array<float,160> samples{};
+    float rock{};
     Camera camera;
     bool show3D = true;
     bool piston = true, rod = true, crank = true;

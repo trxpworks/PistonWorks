@@ -9,6 +9,7 @@ public:
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
     GLFWwindow* handle() const { return window; }
+    int refreshRate() const;
 private:
     GLFWwindow* window{};
 };
